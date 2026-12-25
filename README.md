@@ -10,7 +10,7 @@
 
 ## Features
 
-- **Log Levels**: Includes TRACE, DEBUG, INFO, WARN, ERROR, and FATAL for varied detail in logging.
+- **Log Levels**: TRACE, DEBUG, INFO, WARN and ERROR for varied detail in logging, and FATAL to silence everything.
 - **Build-specific Logging**: Allows changing log verbosity between debug and release builds.
 - **Detailed Context**: Supports logging with additional information for context, such as variable values or state information.
 - **Format Customization**: Allows customizing the log message format.
@@ -24,10 +24,10 @@
 
 Open your `game.project` file and add the following line to the dependencies field under the project section:
 
-**[Log](https://github.com/Insality/defold-log/archive/refs/tags/7.zip)**
+**[Log](https://github.com/Insality/defold-log/archive/refs/tags/8.zip)**
 
 ```
-https://github.com/Insality/defold-log/archive/refs/tags/7.zip
+https://github.com/Insality/defold-log/archive/refs/tags/8.zip
 ```
 
 ### Library Size
@@ -165,8 +165,8 @@ Two ways to write logs to disk (can be combined):
 1. **Shared file** — every logger writes to one file:
    - `log.set_file("/logs/game.log")`
    - or in `game.project`: `file = /logs/game.log`
-   - Path is always relative (`/logs/game.log`) → project folder in editor, save directory on device
-2. **Per-logger file** — `set_file_nearby()` writes only that logger to `<logger_name>.log` next to the script. Editor and desktop builds only, since it requires the project folder. If the logger has an auto name, the script basename is used instead.
+   - Path is always relative (`/logs/game.log`) → project folder when the game runs from the project root (the editor), save directory otherwise. The save directory has no nested folders, so `/` is replaced with `_` (`logs_game.log`). On HTML5 the file lives in the browser virtual filesystem, so do not rely on it surviving a page reload.
+2. **Per-logger file** — `set_file_nearby()` writes only that logger to `<logger_name>.log` next to the script. Needs `game.project` in the working directory, so it works in the editor (and in a desktop build started from the project root), and returns `nil` otherwise. If the logger has an auto name, the script basename is used instead.
 
 - Call `log.final()` **once** on application shutdown (from your main/bootstrap script `final`) to flush, close and disable the files. Further messages will not reopen them.
 - `clear_log_files()` deletes known `.log` files from disk.
@@ -374,6 +374,19 @@ log:error("Hello, world!")
 - Fix: `%` inside a message, a context or a logger name no longer breaks the formatting
 - Fix: `force_logger_level_in_debug` is now ignored in release builds, as its name implies
 - Move detailed docs to `docs/CONFIGURATION.md` and `docs/USE_CASES.md`
+
+### **V8**
+- Fix: file logging in the save directory silently did nothing for a nested path (`/logs/game.log`), since `sys.get_save_file` does not create nested folders. The `/` is now replaced with `_` (`logs_game.log`). Paths in the project folder keep the nesting
+- Fix: a message containing `%context`, `%function` or any other placeholder is no longer expanded as a placeholder
+- Fix: a callback that removes itself (or calls `clear_callbacks`) no longer breaks the log call
+- Fix: a large context table no longer builds the whole string before truncating it to `max_log_length`
+- Fix: a wrong value in the `[log]` config no longer breaks the game. An unknown log level falls back to the default one, an unknown `force_logger_level_in_debug` is ignored, and both are reported to the console
+- Fix: `%chronos_tracking` without the defold-chronos extension no longer crashes on the first message. It is ignored, and its placeholder is dropped from the format
+- Fix: a logger name with a slash or a Windows-forbidden character no longer leaks into the `set_file_nearby` path
+- `set_file_nearby` needs `game.project` in the working directory: the editor, or a desktop build started from the project root
+- Formatting is a single pass over the format string now, with fewer allocations per message
+- The project folder is no longer probed with `io.popen` on mobile, where it can never be found anyway
+- Add `is_console_release` setting: `0` stops the console output in release builds (the browser console on HTML5), callbacks and the log file still get the messages
 
 </details>
 
